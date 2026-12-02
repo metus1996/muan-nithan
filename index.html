@@ -335,7 +335,10 @@ const MIME={mp4:'video/mp4',webm:'video/webm',png:'image/png',json:'application/
 const extDL={async save({filename,data}){const blob=new Blob([data],{type:MIME[filename.split('.').pop()]||'application/octet-stream'});
   try{const f=new File([blob],filename,{type:blob.type});if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return{status:'saved'}}}catch(e){if(e&&e.name==='AbortError')throw{code:'declined'}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000);return{status:'saved'}}};
-if(EXT){SAMPLE=K.anth?extSample:null;DL=extDL}
+if(!K.mode)K.mode=K.anth?'api':'free';
+const setMode=()=>{if(EXT)SAMPLE=K.mode==='api'&&K.anth?extSample:null};
+const modeUI=()=>`<div class="chips">${[['free','ฟรี ไม่ใช้ Claude'],['api','Claude API']].map(([k,v])=>`<button class="chip ${K.mode===k?'on':''}" data-act="kmode" data-v="${k}">${v}</button>`).join('')}</div><p class="mute" style="margin:6px 0 0">${K.mode==='api'?(K.anth?'AI แต่งเรื่อง สุ่มไอเดีย และวาดภาพให้ คิดเงินตามการใช้จาก key ของคุณ':'ยังไม่ได้ใส่ Claude API key กด ⚙ ตั้งค่า เพื่อใส่'):'ไม่เสียเงิน ใช้ไอเดียสำเร็จรูปและแต่งเองในแอป ปุ่ม AI แต่งเรื่องจะปิดไว้'}</p>`;
+if(EXT){setMode();DL=extDL}
 const cur=()=>S.st.scenes[S.si];
 const selA=()=>cur()?.actors.find(a=>a.id===S.sel)||null;
 const dims=st=>RATIO[st.ratio];
@@ -532,7 +535,7 @@ function tick(now){requestAnimationFrame(tick);const dt=Math.min(.1,(now-E.last)
 const AIERR={not_granted:'ยังไม่ได้อนุญาตให้หน้านี้ใช้ Claude จึงใช้ AI ไม่ได้',sampling_disabled:'บัญชีนี้ใช้ AI ในหน้านี้ไม่ได้',rate_limited:'เรียก AI ถี่เกินไปหรือถึงขีดจำกัดการใช้งาน รอสักครู่แล้วลองใหม่',session_expired:'เซสชันหมดอายุ ลงชื่อเข้าใช้ Claude ใหม่แล้วลองอีกครั้ง',refused:'AI ปฏิเสธคำขอนี้ ลองเปลี่ยนคำบรรยาย',invalid_json:'AI ตอบผิดรูปแบบ กดลองอีกครั้ง',nosvg:'AI วาดไม่จบภาพ กดลองอีกครั้ง'};
 function busy(m){$('#busy').hidden=!m;if(m)$('#busyT').textContent=m}
 Object.assign(AIERR,{badkey:'API key ไม่ถูกต้องหรือไม่มีสิทธิ์ ตรวจในตั้งค่า',badreq:'ผู้ให้บริการไม่รับคำขอนี้ ตรวจชื่อรุ่นหรือ Voice ID ในตั้งค่า',network:'เชื่อมต่อผู้ให้บริการไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่',noimg:'ผู้ให้บริการภาพไม่ได้ส่งภาพกลับมา ลองอีกครั้งหรือเปลี่ยนคำบรรยาย'});
-async function runAI(label,fn,any){if(!SAMPLE&&!any){toast(EXT?'ใส่ API key ของ Claude ในตั้งค่าก่อน':'AI ใช้ได้เมื่อเปิดหน้านี้ผ่าน Claude');return null}const ctl=new AbortController();S.ctl=ctl;busy(label);
+async function runAI(label,fn,any){if(!SAMPLE&&!any){toast(EXT?(K.mode==='api'?'ใส่ API key ของ Claude ในตั้งค่าก่อน':'โหมดฟรีไม่ใช้ AI สลับเป็น Claude API ที่หน้าแรก'):'AI ใช้ได้เมื่อเปิดหน้านี้ผ่าน Claude');return null}const ctl=new AbortController();S.ctl=ctl;busy(label);
   try{return await fn(ctl.signal)}catch(e){const code=e&&(e.code||(e.name==='AbortError'?'cancelled':e instanceof TypeError?'network':null));if(code!=='cancelled')toast(AIERR[code]||'ทำงานไม่สำเร็จ กดลองอีกครั้ง');return null}finally{busy(null);S.ctl=null}}
 async function elRun(all){if(!K.el||!K.elVoice)return toast('ใส่ ElevenLabs key และ Voice ID ในตั้งค่าก่อน');const st=S.st,list=(all?st.scenes:[cur()]).filter(s=>s.text.trim());if(!list.length)return toast('ยังไม่มีข้อความให้อ่าน');let n=0;
   await runAI('กำลังสร้างเสียงด้วย ElevenLabs…',async sig=>{for(const sc of list){if(sig.aborted)break;$('#busyT').textContent=`กำลังสร้างเสียง ${n+1} จาก ${list.length} ฉาก…`;await elOne(sc,sig);n++;changed()}return 1},true);
@@ -540,6 +543,7 @@ async function elRun(all){if(!K.el||!K.elVoice)return toast('ใส่ ElevenLab
 function renderSet(){const f=(k,lb,ph,pw)=>`<label class="lb" for="k-${k}">${lb}</label><input type="${pw?'password':'text'}" id="k-${k}" data-k="${k}" value="${esc(K[k])}" placeholder="${esc(ph||'')}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
   $('#sheetIn').innerHTML=`<div class="row"><h2 class="grow" style="font-size:18px">ตั้งค่า API key</h2><button class="btn sm pri" data-act="closeSet">เสร็จ</button></div>
   <p class="mute" style="margin:0">key เก็บไว้ในเครื่องนี้เท่านั้น และถูกส่งไปหาผู้ให้บริการเจ้าของ key โดยตรง ช่องไหนไม่ใช้เว้นว่างได้</p>
+  <div class="box"><b>โหมดใช้งาน</b>${modeUI()}</div>
   <div class="box"><b>Claude — แต่งเรื่อง สุ่มไอเดีย วาดภาพเวกเตอร์</b>${f('anth','Anthropic API key','sk-ant-…',1)}${f('anthModel','รุ่น','claude-opus-5-5')}</div>
   <div class="box"><b>ElevenLabs — เสียงบรรยายเสียงของคุณ</b>${f('el','ElevenLabs API key','',1)}${f('elVoice','Voice ID ของเสียงคุณ','')}${f('elModel','รุ่นเสียง (ต้องรองรับภาษาไทย)','eleven_v3')}</div>
   <div class="box"><b>AI สร้างภาพ — ภาพสมจริง ใช้แทนภาพเวกเตอร์เมื่อใส่ key</b><span class="lb">ผู้ให้บริการ</span><div class="chips">${[['gemini','Google Gemini'],['openai','OpenAI']].map(([k,v])=>`<button class="chip ${K.imgProv===k?'on':''}" data-act="kprov" data-v="${k}">${v}</button>`).join('')}</div>${f('img','API key ของผู้ให้บริการภาพ','',1)}${f('imgModel','รุ่นภาพ (เว้นว่าง = '+IMGDEF[K.imgProv==='openai'?'openai':'gemini']+')','')}</div>`;
@@ -620,6 +624,7 @@ function renderHome(){const mine=S.stories.slice().sort((a,b)=>b.updated-a.updat
   const card=(st)=>`<div class="story"><canvas data-home="${esc(st.id)}" width="180" height="320"></canvas>${st.sample?'<span class="tag">ตัวอย่าง</span>':''}<h3>${esc(st.title)}</h3><span class="mute">${st.scenes.length} ฉาก · ${Math.round(st.scenes.reduce((a,s)=>a+sceneDur(s),0))} วินาที</span>
    <div class="row"><button class="btn sm pri" data-act="hplay" data-id="${esc(st.id)}">▶ เล่น</button><button class="btn sm" data-act="hdl" data-id="${esc(st.id)}">⤓ ดาวน์โหลด</button>${st.sample?`<button class="btn sm" data-act="hclone" data-id="${esc(st.id)}">นำไปแก้</button>`:`<button class="btn sm" data-act="hedit" data-id="${esc(st.id)}">แก้ไข</button><button class="btn sm" data-act="hclone" data-id="${esc(st.id)}">สำเนา</button><button class="btn sm danger" data-act="hdel" data-id="${esc(st.id)}">ลบ</button>`}</div></div>`;
   $('#home').innerHTML=`<div><div class="brand"><h1>ม้วน<b>นิทาน</b></h1><span class="mute grow">เล่าเรื่องเป็นคลิปโมชั่นแนวตั้ง</span>${EXT?'<button class="btn sm" data-act="settings">⚙ ตั้งค่า</button>':''}</div><div class="reel" aria-hidden="true"></div></div>
+  ${EXT?`<div class="card"><span class="lb" style="margin-top:0">โหมดใช้งาน</span>${modeUI()}</div>`:''}
   <div class="card"><h2 style="font-size:18px">เริ่มเรื่องใหม่</h2>
    <span class="lb">สุ่มไอเดียเรื่อง</span>${ideaUI()}
    <label class="lb" for="f-idea">หรือพิมพ์ไอเดียเอง ให้ AI แต่งและจัดฉากให้ทั้งเรื่อง (ถ้าพิมพ์ไว้ ปุ่มสุ่มจะสุ่มตามธีมนี้)</label>
@@ -739,7 +744,7 @@ let delArm=null;
 const ACT={
  home(){clearTimeout(saveT);if(S.st&&!S.st.sample)DB.put(S.st);go('home')},
  blank(){const st=normStory({title:'เรื่องใหม่',scenes:[{text:'พิมพ์ประโยคเปิดเรื่องของคุณที่นี่',bg:'meadow',actors:[A('🐰',50,56,30)]}]});S.stories.unshift(st);DB.put(st);openEditor(st)},
- settings(){renderSet()},kprov(v){K.imgProv=v;saveK();renderSet()},elAll(){elRun(true)},elOne(){elRun(false)},
+ settings(){renderSet()},kprov(v){K.imgProv=v;saveK();renderSet()},kmode(v){K.mode=v;saveK();setMode();if(!$('#sheet').hidden)renderSet();else if(S.view==='home')renderHome();if(v==='api'&&!K.anth&&$('#sheet').hidden)renderSet()},elAll(){elRun(true)},elOne(){elRun(false)},
  closeSet(){$('#sheet').hidden=true;if(S.view==='home')renderHome();else renderPanel()},
  roll(){roll()},pickIdea(v){S.pick=+v;S.pickArt=null;renderHome()},pg(v){S.pg=v;renderHome()},pstyle(v){pstyle(v)},makeIdea(){makeIdea()},
  aiStory(){aiStory()},hn(v){S.n=+v;S.idea=$('#f-idea').value;renderHome()},htone(v){S.tone=v;S.idea=$('#f-idea').value;renderHome()},
@@ -775,7 +780,7 @@ document.addEventListener('click',e=>{const p=e.target.closest('[data-pick]');
   if(p){const[r,k]=p.dataset.pick.split('.'),o=tgt(r);if(!o)return;o[k]=p.dataset.v;if(k==='font')loadFont(o[k]);if(r==='st'&&k==='music'&&E.mode==='edit')musicStop();LC.clear();changed();renderPanel();if(k==='ratio')renderStrip();return}
   const b=e.target.closest('[data-act]');if(b&&!b.disabled&&ACT[b.dataset.act])ACT[b.dataset.act](b.dataset.v,b)});
 document.addEventListener('input',e=>{const el=e.target;if(el.id==='f-idea'){S.idea=el.value;return}
-  if(el.dataset&&el.dataset.k){K[el.dataset.k]=el.value.trim();saveK();if(EXT)SAMPLE=K.anth?extSample:null;return}if(!el.dataset||!el.dataset.set)return;const[r,k]=el.dataset.set.split('.'),o=tgt(r);if(!o)return;
+  if(el.dataset&&el.dataset.k){K[el.dataset.k]=el.value.trim();saveK();setMode();return}if(!el.dataset||!el.dataset.set)return;const[r,k]=el.dataset.set.split('.'),o=tgt(r);if(!o)return;
   o[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;changed();
   if(el.dataset.re)renderPanel();else if(k==='text'){const d=$('#durlbl');if(d)d.textContent=sceneDur(cur()).toFixed(1)+' วินาที'}
   if(k==='musicVol'&&musicGain)musicGain.gain.value=o[k]});
