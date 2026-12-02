@@ -678,6 +678,7 @@ async function elRun(all){if(!K.el||!K.elVoice)return toast('ใส่ ElevenLab
 function renderSet(){const f=(k,lb,ph,pw)=>`<label class="lb" for="k-${k}">${lb}</label><input type="${pw?'password':'text'}" id="k-${k}" data-k="${k}" value="${esc(K[k])}" placeholder="${esc(ph||'')}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
   $('#sheetIn').innerHTML=`<div class="row"><h2 class="grow" style="font-size:18px">ตั้งค่า API key</h2><button class="btn sm pri" data-act="closeSet">เสร็จ</button></div>
   <p class="mute" style="margin:0">key เก็บไว้ในเครื่องนี้เท่านั้น และถูกส่งไปหาผู้ให้บริการเจ้าของ key โดยตรง ช่องไหนไม่ใช้เว้นว่างได้</p>
+  <div class="row"><button class="btn sm grow" data-act="kshow">👁 แสดง / ซ่อน key ที่ใส่ไว้ (ไว้คัดลอกไปเครื่องอื่น)</button></div>
   <div class="box"><b>โหมดใช้งาน</b>${modeUI()}</div>
   <div class="box"><b>ย้ายการตั้งค่าไปเครื่องอื่น (เช่น มือถือ)</b><p class="mute" style="margin:6px 0 0">เครื่องนี้: กดคัดลอกรหัส แล้วส่งให้ตัวเองเท่านั้น (รหัสมี key ของคุณอยู่ข้างใน) เครื่องใหม่: วางรหัสในช่องด้านล่างแล้วกดนำเข้า</p>
    <div class="row" style="margin-top:8px"><button class="btn sm pri grow" data-act="kexport">📋 คัดลอกรหัสตั้งค่า</button></div>
@@ -893,7 +894,7 @@ let delArm=null;
 const ACT={
  home(){clearTimeout(saveT);if(S.st&&!S.st.sample)DB.put(S.st);go('home')},
  blank(){const st=normStory({title:'เรื่องใหม่',scenes:[{text:'พิมพ์ประโยคเปิดเรื่องของคุณที่นี่',bg:'meadow',actors:[A('🐰',50,56,30)]}]});S.stories.unshift(st);DB.put(st);openEditor(st)},
- settings(){renderSet()},kprov(v){K.imgProv=v;saveK();renderSet()},kq(v){K.imgQ=v;saveK();renderSet()},masDel(){MAS.src=null;saveMas();thumbsDirty=true;renderPanel()},masTog(){const st=S.st;st.mascot=st.mascot===false;changed();thumbsDirty=true;renderPanel();toast(st.mascot?'เปิดกบ: ภาพเนื้อเรื่องอยู่กรอบบน':'ปิดกบ: ภาพเนื้อเรื่องเต็มจอ')},
+ settings(){renderSet()},kprov(v){K.imgProv=v;saveK();renderSet()},kq(v){K.imgQ=v;saveK();renderSet()},kshow(){$$('#sheetIn input[data-k]').forEach(i=>{if(['anth','el','img'].includes(i.dataset.k))i.type=i.type==='password'?'text':'password'})},masDel(){MAS.src=null;saveMas();thumbsDirty=true;renderPanel()},masTog(){const st=S.st;st.mascot=st.mascot===false;changed();thumbsDirty=true;renderPanel();toast(st.mascot?'เปิดกบ: ภาพเนื้อเรื่องอยู่กรอบบน':'ปิดกบ: ภาพเนื้อเรื่องเต็มจอ')},
  kexport(){const code='MN1'+btoa(unescape(encodeURIComponent(JSON.stringify(K))));copy(code,'คัดลอกรหัสแล้ว ส่งให้ตัวเองแล้ววางในแอปบนมือถือ')},
  kimport(){const inSet=!$('#sheet').hidden,v=((inSet?$('#k-code'):$('#k-code-home'))?.value||'').trim().replace(/\s+/g,'');const done=m=>{saveK();setMode();if(inSet)renderSet();else renderHome();toast(m)};
   /* a bare provider key pasted here is accepted too, so a wrong paste still gets the device working */
