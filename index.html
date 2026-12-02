@@ -687,12 +687,23 @@ async function runAI(label,fn,any){if(!SAMPLE&&!any){toast(EXT?(any===false?'ใ
 async function elRun(all){if(!K.el||!K.elVoice)return toast('ใส่ ElevenLabs key และ Voice ID ในตั้งค่าก่อน');const st=S.st,list=(all?st.scenes:[cur()]).filter(s=>s.text.trim());if(!list.length)return toast('ยังไม่มีข้อความให้อ่าน');let n=0;
   await runAI('กำลังสร้างเสียงด้วย ElevenLabs…',async sig=>{for(const sc of list){if(sig.aborted)break;$('#busyT').textContent=`กำลังสร้างเสียง ${n+1} จาก ${list.length} ฉาก…`;await elOne(sc,sig);n++;changed()}return 1},true);
   if(n){changed();renderEditor();toast(`สร้างเสียงแล้ว ${n} ฉาก`)}}
-function renderSet(){const f=(k,lb,ph,pw)=>`<label class="lb" for="k-${k}">${lb}</label><input type="${pw?'password':'text'}" id="k-${k}" data-k="${k}" value="${esc(K[k])}" placeholder="${esc(ph||'')}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+/* live status under each key box: checked against the provider as soon as a key is typed or pasted */
+const KST={},KSV={},KT={};
+async function kcheck(k){const v=K[k]+'|'+(k==='el'?K.elVoice:k==='img'?K.imgProv:''),set=s=>{KST[k]=s;const e=$('#st-'+k);if(e){e.textContent=s;e.style.color=s[0]==='✅'?'var(--mint)':s[0]==='❌'?'#ff8a8a':''}};
+  if(!K[k]){KSV[k]=v;return set('⚪ ยังไม่ได้ใส่')}if(KSV[k]===v&&KST[k])return set(KST[k]);set('⏳ กำลังเช็คการเชื่อมต่อ…');
+  const msg=async r=>{try{const j=await r.json();return String((j.error&&(j.error.message||j.error.type))||(j.detail&&(j.detail.message||j.detail.status))||'').slice(0,110)}catch(e){return''}};let s;
+  try{if(k==='img'){const oa=K.imgProv==='openai',r=await fetch(oa?'https://api.openai.com/v1/models':'https://generativelanguage.googleapis.com/v1beta/models',{headers:oa?{authorization:'Bearer '+K.img}:{'x-goog-api-key':K.img}});s=r.ok?'✅ เชื่อมต่อได้ แต่งเรื่องและวาดภาพได้':`❌ key ไม่ผ่าน (${r.status}) ${await msg(r)}`}
+    else if(k==='el'){const r=await fetch(K.elVoice?'https://api.elevenlabs.io/v1/voices/'+encodeURIComponent(K.elVoice):'https://api.elevenlabs.io/v1/models',{headers:{'xi-api-key':K.el}});s=r.ok?(K.elVoice?'✅ เชื่อมต่อได้ key และ Voice ID ถูกต้อง':'✅ key เชื่อมต่อได้ ยังขาด Voice ID'):r.status===401?`❌ key ไม่ผ่าน ${await msg(r)}`:`❌ key ผ่าน แต่ Voice ID ใช้ไม่ได้ (${r.status}) ${await msg(r)}`}
+    else{const r=await fetch('https://api.anthropic.com/v1/models',{headers:{'x-api-key':K.anth,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});s=r.ok?'✅ เชื่อมต่อได้':`❌ key ไม่ผ่าน (${r.status}) ${await msg(r)}`}}
+  catch(e){s=k==='img'&&K.imgProv==='openai'&&navigator.onLine!==false?`❌ key ผิดหรือคัดลอกมาไม่ครบ (ตอนนี้ยาว ${K.img.length} ตัว ของจริงยาวราว 160 ตัว ขึ้นต้น sk-proj-)`:'❌ ต่อเซิร์ฟเวอร์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'}
+  if(K[k]+'|'+(k==='el'?K.elVoice:k==='img'?K.imgProv:'')!==v)return;KSV[k]=v;set(s)}
+function renderSet(){const f=(k,lb,ph,pw)=>`<label class="lb" for="k-${k}">${lb}</label><input type="${pw?'password':'text'}" id="k-${k}" data-k="${k}" value="${esc(K[k])}" placeholder="${esc(ph||'')}" autocomplete="off" autocapitalize="off" spellcheck="false">${pw?`<div id="st-${k}" style="margin-top:5px;font-size:13.5px;font-weight:500"></div>`:''}`;
+  setTimeout(()=>['anth','el','img'].forEach(kcheck),0);
   $('#sheetIn').innerHTML=`<div class="row"><h2 class="grow" style="font-size:18px">ตั้งค่า API key</h2><button class="btn sm pri" data-act="closeSet">เสร็จ</button></div>
   <p class="mute" style="margin:0">key เก็บไว้ในเครื่องนี้เท่านั้น และถูกส่งไปหาผู้ให้บริการเจ้าของ key โดยตรง ช่องไหนไม่ใช้เว้นว่างได้</p>
   <div class="row"><button class="btn sm pri grow" data-act="ktest">🔌 ทดสอบ key ทุกตัว</button><button class="btn sm grow" data-act="kshow">👁 แสดง / ซ่อน key</button></div>
   <div class="box" id="k-test" hidden style="white-space:pre-line;font-size:14px"></div>
-  <p class="mute" style="margin:0">เวอร์ชันแอป 02/12 16:57</p>
+  <p class="mute" style="margin:0">เวอร์ชันแอป 02/12 17:00</p>
   <div class="box"><b>โหมดใช้งาน</b>${modeUI()}</div>
   <div class="box"><b>ย้ายการตั้งค่าไปเครื่องอื่น (เช่น มือถือ)</b><p class="mute" style="margin:6px 0 0">เครื่องนี้: กดคัดลอกรหัส แล้วส่งให้ตัวเองเท่านั้น (รหัสมี key ของคุณอยู่ข้างใน) เครื่องใหม่: วางรหัสในช่องด้านล่างแล้วกดนำเข้า</p>
    <div class="row" style="margin-top:8px"><button class="btn sm pri grow" data-act="kexport">📋 คัดลอกรหัสตั้งค่า</button></div>
@@ -956,7 +967,8 @@ document.addEventListener('click',e=>{const p=e.target.closest('[data-pick]');
   const b=e.target.closest('[data-act]');if(b&&!b.disabled&&ACT[b.dataset.act])ACT[b.dataset.act](b.dataset.v,b)});
 document.addEventListener('input',e=>{const el=e.target;if(el.id==='f-idea'){S.idea=el.value;return}
   if(el.dataset&&el.dataset.mas){MAS[el.dataset.mas]=+el.value;saveMas();thumbsDirty=true;return}
-  if(el.dataset&&el.dataset.k){K[el.dataset.k]=el.value.trim();saveK();setMode();return}if(!el.dataset||!el.dataset.set)return;const[r,k]=el.dataset.set.split('.'),o=tgt(r);if(!o)return;
+  if(el.dataset&&el.dataset.k){K[el.dataset.k]=el.value.trim();const dk=el.dataset.k,tv=el.value.trim();saveK();setMode();if(['anth','el','img'].includes(dk)&&tv&&K[dk]!==tv.replace(/[^\x21-\x7E]/g,'')){renderSet();toast('key นี้อยู่ผิดช่อง ย้ายไปช่องที่ถูกให้แล้ว');return}
+   const kk=dk==='elVoice'?'el':dk;if(['anth','el','img'].includes(kk)){clearTimeout(KT[kk]);KT[kk]=setTimeout(()=>kcheck(kk),700)}return}if(!el.dataset||!el.dataset.set)return;const[r,k]=el.dataset.set.split('.'),o=tgt(r);if(!o)return;
   o[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;changed();
   if(el.dataset.re)renderPanel();else if(k==='text'){const d=$('#durlbl');if(d)d.textContent=sceneDur(cur()).toFixed(1)+' วินาที'}
   if(k==='musicVol'&&musicGain)musicGain.gain.value=o[k]});
