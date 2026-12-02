@@ -85,6 +85,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .stagewrap{flex:0 0 38%;min-height:160px;position:relative;display:flex;justify-content:center;background:#0b0a12;border-radius:var(--r);overflow:hidden}
 #stage{width:100%;height:100%;object-fit:contain;touch-action:none;display:block}
 .livebtn{position:absolute;right:8px;bottom:8px}
+.masbtn{position:absolute;left:8px;bottom:8px}
 .strip{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;align-items:center}
 .strip button.sc{flex:0 0 auto;border-radius:8px;border:2px solid transparent;padding:0;position:relative;line-height:0}
 .strip button.sc.on{border-color:var(--acc)}
@@ -136,6 +137,7 @@ pre.out{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:
       <button class="btn sm" data-act="export">⤓ ดาวน์โหลด</button>
     </div>
     <div class="stagewrap"><canvas id="stage" width="540" height="960"></canvas>
+      <button class="btn sm masbtn" data-act="masTog">🐸 กบ เปิด/ปิด</button>
       <button class="btn sm livebtn" data-act="live" id="livebtn"></button></div>
     <div class="strip" id="strip"></div>
     <div class="row" id="scbar"></div>
@@ -439,7 +441,26 @@ function drawFilter(x,f,W,H){if(f==='none')return;x.save();
 const MAS={src:null,size:40,mx:51.5,my:32,mw:56,mh:9};
 try{Object.assign(MAS,JSON.parse(localStorage.getItem('reel-mascot')||'{}'))}catch(e){}
 const saveMas=()=>{try{localStorage.setItem('reel-mascot',JSON.stringify(MAS));return true}catch(e){return false}};
-const masOn=st=>!!(st.mascot!==false&&MAS.src);
+const masOn=st=>st.mascot!==false;
+/* built-in mascot: a rigged frog drawn in code, so the mouth, the waving arm, the blink and the head tilt are real moving parts */
+function drawFrog(x,h,open,t,talk){const s=h/1790,G='#6fb04b',GL='#c7e07c',K0='#151515',HP='#3b4050';x.save();x.scale(s,s);x.translate(-975,-1850);x.lineJoin=x.lineCap='round';x.strokeStyle=K0;x.lineWidth=14;
+  const E=(cx,cy,rx,ry,f,st)=>{x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,6.2832);x.fillStyle=f;x.fill();if(st!==0)x.stroke()},
+   arm=(sx,sy,a)=>{x.save();x.translate(sx,sy);x.rotate(a);E(0,225,80,250,G);E(0,455,84,72,G);x.restore()},
+   wave=talk?Math.max(0,Math.sin(t*1.9))*(.78+.22*Math.sin(t*9)):0,blink=(t%3.7)<.13;
+  E(830,1745,125,98,G);E(1120,1745,125,98,G);arm(650,1030,.24+Math.sin(t*2.1)*.05+(talk?Math.max(0,Math.sin(t*1.9+2.4))*.5:0));
+  E(975,1300,385,440,G);E(975,1335,262,300,GL,0);arm(1300,1030,-.24-wave*2.05);
+  x.save();x.translate(975,900);x.rotate(Math.sin(t*1.7)*.035+(talk?Math.sin(t*6.3)*.016:0));x.translate(-975,-900);
+  x.lineWidth=40;x.beginPath();x.arc(975,600,452,Math.PI*1.04,Math.PI*1.96);x.stroke();x.lineWidth=20;x.strokeStyle=HP;x.stroke();x.strokeStyle=K0;x.lineWidth=14;
+  [[700,-1],[1250,1]].forEach(([cx,d])=>{x.beginPath();x.moveTo(cx-95,255);x.lineTo(cx+d*45,62);x.lineTo(cx+100,255);x.closePath();x.fillStyle=HP;x.fill();x.stroke();x.beginPath();x.moveTo(cx-42,238);x.lineTo(cx+d*34,128);x.lineTo(cx+52,238);x.closePath();x.fillStyle='#7d8496';x.fill()});
+  E(975,605,400,338,G);E(745,440,126,122,G);E(1205,440,126,122,G);E(975,600,330,250,G,0);E(975,700,325,196,GL,0);
+  if(blink){x.lineWidth=18;[745,1205].forEach(cx=>{x.beginPath();x.arc(cx,425,72,.15*Math.PI,.85*Math.PI);x.stroke()});x.lineWidth=14}
+  else[745,1205].forEach(cx=>{E(cx,445,92,92,'#fff');E(cx,448,63,63,'#111',0);E(cx-22,422,21,21,'#fff',0)});
+  E(925,548,9,9,'#111',0);E(1025,548,9,9,'#111',0);
+  const d=16+open*150,mouth=()=>{x.beginPath();x.moveTo(705,592);x.quadraticCurveTo(975,655,1245,592);x.quadraticCurveTo(975,655+d*2,705,592);x.closePath()};
+  mouth();x.fillStyle='#7d2b2b';x.fill();if(open>.12){x.save();x.clip();E(975,668+d*.95,150,24+62*open,'#f08a8a',0);x.restore()}mouth();x.stroke();
+  x.fillStyle='#1c1c1c';x.beginPath();x.moveTo(640,335);x.quadraticCurveTo(790,150,1010,205);x.lineTo(1085,112);x.lineTo(1092,212);x.quadraticCurveTo(1262,228,1318,345);x.lineTo(1150,325);x.lineTo(1100,432);x.lineTo(1042,330);x.lineTo(975,522);x.lineTo(930,338);x.lineTo(850,452);x.lineTo(818,328);x.closePath();x.fill();x.stroke();
+  [555,1395].forEach(cx=>{x.beginPath();x.ellipse(cx,615,72,138,0,0,6.2832);x.fillStyle=HP;x.fill();x.stroke();x.beginPath();x.ellipse(cx,615,34,92,0,0,6.2832);x.fillStyle='#565c6e';x.fill()});
+  x.restore();x.restore()}
 /* with a mascot the frame splits in two: the scene picture gets the top box, the mascot stands in the strip below, so neither covers the other */
 const boxOf=(st,W,H)=>masOn(st)?Math.round(H*(1-clamp(MAS.size,20,50)/100)-Math.min(W,H)*.02):H;
 async function cutBg(u){const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=u}),w=im.naturalWidth,h=im.naturalHeight,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(im,0,0);const d=g.getImageData(0,0,w,h),p=d.data;
@@ -448,11 +469,11 @@ async function cutBg(u){const im=await new Promise((r,j)=>{const i=new Image();i
   while(st.length){const k=st.pop(),X=k%w,Y=(k-X)/w;p[k*4+3]=0;if(X>0)push(X-1,Y);if(X<w-1)push(X+1,Y);if(Y>0)push(X,Y-1);if(Y<h-1)push(X,Y+1)}
   let x0=w,y0=h,x1=0,y1=0;for(let Y=0;Y<h;Y++)for(let X=0;X<w;X++)if(p[(Y*w+X)*4+3]>20){if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y}
   if(x1<=x0||y1<=y0)return u;g.putImageData(d,0,0);const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);return o.toDataURL('image/png')}
-function drawMascot(x,st,sc,t,dur,W,H){if(!masOn(st))return;const im=getImg(MAS.src);if(!im)return;const iw=im.naturalWidth,ih=im.naturalHeight;let h=H*clamp(MAS.size,20,50)/100,w=h*iw/ih;if(w>W*.92){w=W*.92;h=w*ih/iw}
+function drawMascot(x,st,sc,t,dur,W,H){if(!masOn(st))return;const im=MAS.src?getImg(MAS.src):null;if(MAS.src&&!im)return;const iw=im?im.naturalWidth:1000,ih=im?im.naturalHeight:1790;let h=H*clamp(MAS.size,20,50)/100,w=h*iw/ih;if(w>W*.92){w=W*.92;h=w*ih/iw}
   const talk=sc.text.trim()&&t>.15&&t<dur-.3,gate=Math.sin(t*2.9)>-.55?1:0,open=talk?gate*clamp(Math.abs(Math.sin(t*10.5))*.65+Math.sin(t*17.3)*.35,0,1):0;
   const ph=(t%3.4)/3.4,hop=ph<.1?-Math.sin(ph/.1*Math.PI)*H*.012:0,rot=Math.sin(t*1.4)*.03+(talk?Math.sin(t*5.2)*.012:0),sy=1+Math.sin(t*2.6)*.012+open*.018,sx=1-(sy-1)*.6;
   x.save();x.fillStyle='rgba(0,0,0,.22)';x.beginPath();x.ellipse(W/2,H*.985,w*.36,h*.03,0,0,6.2832);x.fill();
-  x.translate(W/2,H*.985+hop);x.rotate(rot);x.scale(sx,sy);x.drawImage(im,-w/2,-h,w,h);
+  x.translate(W/2,H*.985+hop);x.rotate(rot*(im?1:.5));x.scale(sx,sy);if(!im){drawFrog(x,h,open,t,talk);x.restore();return}x.drawImage(im,-w/2,-h,w,h);
   if(open>.02){const k=1+open*.6,mw=MAS.mw/100*w,mh=MAS.mh/100*h,X0=-w/2+(MAS.mx-MAS.mw/2)/100*w,Y0=-h+(MAS.my-MAS.mh/2)/100*h;x.beginPath();x.ellipse(X0+mw/2,Y0+mh*k/2,mw/2,mh*k/2,0,0,6.2832);x.clip();
     x.drawImage(im,(MAS.mx-MAS.mw/2)/100*iw,(MAS.my-MAS.mh/2)/100*ih,MAS.mw/100*iw,MAS.mh/100*ih,X0,Y0,mw,mh*k)}
   x.restore()}
@@ -760,7 +781,7 @@ function renderHome(){const mine=S.stories.slice().sort((a,b)=>b.updated-a.updat
 let PS=null;
 function drawHomeThumbs(){if(!PS)PS=normStory({});
   $$('canvas[data-idea]').forEach(c=>{const i=+c.dataset.idea,it=S.ideas[i];if(!it)return;const src=S.pick===i&&S.pickArt?it.prev[S.pickArt]:null;const sc=src?{...it.sc,bg:{type:'img',src},actors:[],fx:'none'}:it.sc;
-    c.width=270;c.height=480;const x=c.getContext('2d');x.setTransform(.5,0,0,.5,0,0);renderScene(x,{...PS,art:S.pick===i&&S.pickArt?S.pickArt:''},sc,3,540,960,true,true)});$$('canvas[data-home]').forEach(c=>{const st=findStory(c.dataset.home);if(!st||!st.scenes.length)return;const[W,H]=dims(st);c.style.aspectRatio=W+'/'+H;c.width=270;c.height=Math.round(270*H/W);const x=c.getContext('2d');x.setTransform(c.width/W,0,0,c.height/H,0,0);renderScene(x,st,st.scenes[0],sceneDur(st.scenes[0])*.7,W,H,true,true)})}
+    c.width=270;c.height=480;const x=c.getContext('2d');x.setTransform(.5,0,0,.5,0,0);renderScene(x,{...PS,mascot:false,art:S.pick===i&&S.pickArt?S.pickArt:''},sc,3,540,960,true,true)});$$('canvas[data-home]').forEach(c=>{const st=findStory(c.dataset.home);if(!st||!st.scenes.length)return;const[W,H]=dims(st);c.style.aspectRatio=W+'/'+H;c.width=270;c.height=Math.round(270*H/W);const x=c.getContext('2d');x.setTransform(c.width/W,0,0,c.height/H,0,0);renderScene(x,st,st.scenes[0],sceneDur(st.scenes[0])*.7,W,H,true,true)})}
 const findStory=id=>S.stories.find(s=>s.id===id)||SAMPLES.find(s=>s.id===id);
 function cloneStory(st){const c=normStory(JSON.parse(JSON.stringify(st)));c.title=st.sample?st.title:st.title+' (สำเนา)';S.stories.unshift(c);DB.put(c);return c}
 function go(v){S.view=v;$('#home').hidden=v!=='home';$('#editor').hidden=v!=='editor';if(v==='home'){S.st=null;renderHome()}}
@@ -827,10 +848,13 @@ function renderPanel(){const st=S.st,sc=cur(),P=$('#panel');if(!sc){P.innerHTML=
    <span class="lb">สัดส่วนคลิป</span>${chips('st.ratio',{'9:16':'9:16 แนวตั้ง','4:5':'4:5 ฟีด','1:1':'1:1 จัตุรัส','16:9':'16:9 แนวนอน'},st.ratio)}
    <label class="lb" for="f-mark">ลายน้ำชื่อช่อง</label><input type="text" id="f-mark" data-set="st.mark" maxlength="40" value="${esc(st.mark)}" placeholder="@ชื่อช่อง">
    <label class="sw" style="margin-top:12px"><input type="checkbox" id="f-bar" data-set="st.bar" ${st.bar?'checked':''}>แถบความคืบหน้าบนคลิป</label>
-   <div class="box" style="margin-top:14px"><b>มาสคอตผู้เล่าเรื่อง</b><p class="mute" style="margin:6px 0 0">ยืนกลางล่างของคลิปทุกฉากตั้งแต่ต้นจนจบ ขยับตัวและขยับปากตามจังหวะคำบรรยาย ใช้รูปพื้นขาวหรือพื้นใสได้ แอปตัดพื้นหลังให้</p>
-    <div class="row" style="margin-top:8px"><label class="btn grow"><input type="file" accept="image/*" hidden data-file="mascot">${MAS.src?'เปลี่ยนรูปมาสคอต':'อัปโหลดรูปมาสคอต'}</label>${MAS.src?'<button class="btn" data-act="masDel">เอาออก</button>':''}</div>
-    ${MAS.src?`<label class="sw" style="margin-top:12px"><input type="checkbox" id="f-mas" data-set="st.mascot" ${st.mascot!==false?'checked':''}>แสดงมาสคอตในเรื่องนี้</label>
-    ${[['size','ขนาด (% ของความสูงจอ)',20,50],['mx','ปาก: ซ้าย–ขวา',10,90],['my','ปาก: บน–ล่าง',5,95],['mw','ปาก: ความกว้าง',8,90],['mh','ปาก: ความสูง',3,30]].map(([k,lb,a,b])=>`<label class="lb" for="m-${k}">${lb}</label><input type="range" id="m-${k}" data-mas="${k}" min="${a}" max="${b}" step="0.5" value="${MAS[k]}">`).join('')}
+   <div class="box" style="margin-top:14px"><b>มาสคอตผู้เล่าเรื่อง</b>
+    <label class="sw" style="margin-top:10px"><input type="checkbox" id="f-mas" data-set="st.mascot" data-re="1" ${st.mascot!==false?'checked':''}>แสดงมาสคอตกบในเรื่องนี้</label>
+    <p class="mute" style="margin:6px 0 0">เปิด: กบยืนกลางล่างทุกฉาก ขยับปาก โบกแขน กะพริบตาตามคำบรรยาย ภาพเนื้อเรื่องอยู่กรอบบน · ปิด: ภาพเนื้อเรื่องเต็มจอ</p>
+    <label class="lb" for="m-size">ขนาด (% ของความสูงจอ)</label><input type="range" id="m-size" data-mas="size" min="20" max="50" step="0.5" value="${MAS.size}">
+    <div class="row" style="margin-top:10px"><label class="btn grow"><input type="file" accept="image/*" hidden data-file="mascot">${MAS.src?'เปลี่ยนรูปมาสคอต':'ใช้รูปของฉันแทนกบ'}</label>${MAS.src?'<button class="btn" data-act="masDel">กลับไปใช้กบ</button>':''}</div>
+    ${MAS.src?`
+    ${[['mx','ปาก: ซ้าย–ขวา',10,90],['my','ปาก: บน–ล่าง',5,95],['mw','ปาก: ความกว้าง',8,90],['mh','ปาก: ความสูง',3,30]].map(([k,lb,a,b])=>`<label class="lb" for="m-${k}">${lb}</label><input type="range" id="m-${k}" data-mas="${k}" min="${a}" max="${b}" step="0.5" value="${MAS[k]}">`).join('')}
     <p class="mute" style="margin:6px 0 0">ถ้าปากขยับไม่ตรงตำแหน่ง เลื่อนแถบ "ปาก" จนวงที่ขยับทับปากของมาสคอตพอดี</p>`:''}</div>`}
   P.innerHTML=h}
 const artG=()=>S.artG||ART[S.st.art][2];
@@ -869,7 +893,7 @@ let delArm=null;
 const ACT={
  home(){clearTimeout(saveT);if(S.st&&!S.st.sample)DB.put(S.st);go('home')},
  blank(){const st=normStory({title:'เรื่องใหม่',scenes:[{text:'พิมพ์ประโยคเปิดเรื่องของคุณที่นี่',bg:'meadow',actors:[A('🐰',50,56,30)]}]});S.stories.unshift(st);DB.put(st);openEditor(st)},
- settings(){renderSet()},kprov(v){K.imgProv=v;saveK();renderSet()},kq(v){K.imgQ=v;saveK();renderSet()},masDel(){MAS.src=null;saveMas();thumbsDirty=true;renderPanel()},
+ settings(){renderSet()},kprov(v){K.imgProv=v;saveK();renderSet()},kq(v){K.imgQ=v;saveK();renderSet()},masDel(){MAS.src=null;saveMas();thumbsDirty=true;renderPanel()},masTog(){const st=S.st;st.mascot=st.mascot===false;changed();thumbsDirty=true;renderPanel();toast(st.mascot?'เปิดกบ: ภาพเนื้อเรื่องอยู่กรอบบน':'ปิดกบ: ภาพเนื้อเรื่องเต็มจอ')},
  kexport(){const code='MN1'+btoa(unescape(encodeURIComponent(JSON.stringify(K))));copy(code,'คัดลอกรหัสแล้ว ส่งให้ตัวเองแล้ววางในแอปบนมือถือ')},
  kimport(){const inSet=!$('#sheet').hidden,v=((inSet?$('#k-code'):$('#k-code-home'))?.value||'').trim().replace(/\s+/g,'');try{if(!v.startsWith('MN1'))throw 0;const o=JSON.parse(decodeURIComponent(escape(atob(v.slice(3)))));for(const k of Object.keys(K))if(typeof o[k]==='string')K[k]=o[k];saveK();setMode();if(inSet)renderSet();else renderHome();toast('นำเข้าการตั้งค่าแล้ว พร้อมใช้')}catch(e){toast('รหัสไม่ถูกต้อง คัดลอกมาใหม่ให้ครบทั้งบรรทัด')}},kmode(v){K.mode=v;saveK();setMode();if(!$('#sheet').hidden)renderSet();else if(S.view==='home')renderHome();if(v==='api'&&!K.anth&&$('#sheet').hidden)renderSet()},elAll(){elRun(true)},elOne(){elRun(false)},
  closeSet(){$('#sheet').hidden=true;if(S.view==='home')renderHome();else renderPanel()},
