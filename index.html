@@ -141,7 +141,7 @@ pre.out{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:
     <div class="row" id="scbar"></div>
     <div class="tabs" id="tabs"></div>
     <div id="panel"></div>
-    <div class="row cta"><button class="btn pri grow" data-act="export">🎬 เริ่มทำคลิป</button></div>
+    <div class="row cta"><button class="btn grow" data-act="aiDrawAll">🎨 AI วาดทุกฉาก</button><button class="btn pri grow" data-act="export">🎬 เริ่มทำคลิป</button></div>
   </section>
 </div>
 
@@ -310,8 +310,8 @@ const E={mode:'edit',si:0,t:0,et:0,playing:false,speed:1,loop:false,voiceOn:true
 let TTS=null,SAMPLE=null,DL=null;
 /* ---------- standalone mode: the page runs outside Claude and calls the providers with the user's own keys ---------- */
 const EXT=!window.claude;
-const IMGDEF={gemini:'gemini-2.5-flash-image',openai:'gpt-image-1'};
-const K={anth:'',anthModel:'claude-opus-5-5',el:'',elVoice:'',elModel:'eleven_v3',imgProv:'gemini',img:'',imgModel:''};
+const IMGDEF={gemini:'gemini-2.5-flash-image',openai:'gpt-image-2'},IMGQ={low:'ประหยัด',medium:'กลาง',high:'สูง'};
+const K={anth:'',anthModel:'claude-opus-5-5',el:'',elVoice:'',elModel:'eleven_v3',imgProv:'openai',img:'',imgModel:'',imgQ:'low'};
 try{Object.assign(K,JSON.parse(localStorage.getItem('reel-keys')||'{}'))}catch(e){}
 const saveK=()=>{try{localStorage.setItem('reel-keys',JSON.stringify(K))}catch(e){}};
 const canDraw=()=>!!(SAMPLE||(EXT&&K.img));
@@ -329,7 +329,8 @@ extSample.json=async(p,o)=>{const{text}=await extSample(p,o),tp=s=>{try{return J
 async function elOne(sc,sig){const r=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(K.elVoice)}?output_format=mp3_44100_128`,{method:'POST',headers:{'content-type':'application/json','xi-api-key':K.el},body:JSON.stringify({text:sc.text.trim(),model_id:K.elModel||'eleven_v3'}),signal:sig});
   if(!r.ok)throw{code:httpCode(r.status)};const u=await readURL(new Blob([await r.blob()],{type:'audio/mpeg'}));sc.audio=u;const b=await decode(akey(sc),u);if(!b){sc.audio=null;throw{code:'upstream_error'}}sc.audioDur=b.duration}
 async function imgGen(prompt,W,H,ratio,sig){const prov=K.imgProv==='openai'?'openai':'gemini',model=K.imgModel||IMGDEF[prov];let b64,mime='image/png';
-  if(prov==='openai'){const r=await fetch('https://api.openai.com/v1/images/generations',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+K.img},body:JSON.stringify({model,prompt,size:W===H?'1024x1024':W>H?'1536x1024':'1024x1536',n:1}),signal:sig});
+  if(prov==='openai'){const call=md=>fetch('https://api.openai.com/v1/images/generations',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+K.img},body:JSON.stringify({model:md,prompt,size:W===H?'1024x1024':W>H?'1536x1024':'1024x1536',quality:IMGQ[K.imgQ]?K.imgQ:'low',n:1}),signal:sig});
+    let r=await call(model);if((r.status===400||r.status===404)&&!K.imgModel)r=await call('gpt-image-1-mini');
     if(!r.ok)throw{code:httpCode(r.status)};const j=await r.json();b64=j.data&&j.data[0]&&j.data[0].b64_json}
   else{const call=cfg=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':K.img},body:JSON.stringify(Object.assign({contents:[{parts:[{text:prompt}]}]},cfg)),signal:sig});
     let r=await call({generationConfig:{imageConfig:{aspectRatio:ratio}}});if(r.status===400)r=await call({});if(!r.ok)throw{code:httpCode(r.status)};
@@ -610,7 +611,7 @@ function tick(now){requestAnimationFrame(tick);const dt=Math.min(.1,(now-E.last)
 const AIERR={not_granted:'ยังไม่ได้อนุญาตให้หน้านี้ใช้ Claude จึงใช้ AI ไม่ได้',sampling_disabled:'บัญชีนี้ใช้ AI ในหน้านี้ไม่ได้',rate_limited:'เรียก AI ถี่เกินไปหรือถึงขีดจำกัดการใช้งาน รอสักครู่แล้วลองใหม่',session_expired:'เซสชันหมดอายุ ลงชื่อเข้าใช้ Claude ใหม่แล้วลองอีกครั้ง',refused:'AI ปฏิเสธคำขอนี้ ลองเปลี่ยนคำบรรยาย',invalid_json:'AI ตอบผิดรูปแบบ กดลองอีกครั้ง',nosvg:'AI วาดไม่จบภาพ กดลองอีกครั้ง'};
 function busy(m){$('#busy').hidden=!m;if(m)$('#busyT').textContent=m}
 Object.assign(AIERR,{badkey:'API key ไม่ถูกต้องหรือไม่มีสิทธิ์ ตรวจในตั้งค่า',badreq:'ผู้ให้บริการไม่รับคำขอนี้ ตรวจชื่อรุ่นหรือ Voice ID ในตั้งค่า',network:'เชื่อมต่อผู้ให้บริการไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่',noimg:'ผู้ให้บริการภาพไม่ได้ส่งภาพกลับมา ลองอีกครั้งหรือเปลี่ยนคำบรรยาย'});
-async function runAI(label,fn,any){if(!SAMPLE&&!any){toast(EXT?(K.mode==='api'?'ใส่ API key ของ Claude ในตั้งค่าก่อน':'โหมดฟรีไม่ใช้ AI สลับเป็น Claude API ที่หน้าแรก'):'AI ใช้ได้เมื่อเปิดหน้านี้ผ่าน Claude');return null}const ctl=new AbortController();S.ctl=ctl;busy(label);
+async function runAI(label,fn,any){if(!SAMPLE&&!any){toast(EXT?(any===false?'ใส่ key ของ AI สร้างภาพใน ⚙ ตั้งค่า ก่อน':K.mode==='api'?'ใส่ API key ของ Claude ในตั้งค่าก่อน':'โหมดฟรีไม่ใช้ AI สลับเป็น Claude API ที่หน้าแรก'):'AI ใช้ได้เมื่อเปิดหน้านี้ผ่าน Claude');return null}const ctl=new AbortController();S.ctl=ctl;busy(label);
   try{return await fn(ctl.signal)}catch(e){const code=e&&(e.code||(e.name==='AbortError'?'cancelled':e instanceof TypeError?'network':null));if(code!=='cancelled')toast(AIERR[code]||'ทำงานไม่สำเร็จ กดลองอีกครั้ง');return null}finally{busy(null);S.ctl=null}}
 async function elRun(all){if(!K.el||!K.elVoice)return toast('ใส่ ElevenLabs key และ Voice ID ในตั้งค่าก่อน');const st=S.st,list=(all?st.scenes:[cur()]).filter(s=>s.text.trim());if(!list.length)return toast('ยังไม่มีข้อความให้อ่าน');let n=0;
   await runAI('กำลังสร้างเสียงด้วย ElevenLabs…',async sig=>{for(const sc of list){if(sig.aborted)break;$('#busyT').textContent=`กำลังสร้างเสียง ${n+1} จาก ${list.length} ฉาก…`;await elOne(sc,sig);n++;changed()}return 1},true);
@@ -621,7 +622,7 @@ function renderSet(){const f=(k,lb,ph,pw)=>`<label class="lb" for="k-${k}">${lb}
   <div class="box"><b>โหมดใช้งาน</b>${modeUI()}</div>
   <div class="box"><b>Claude — แต่งเรื่อง สุ่มไอเดีย วาดภาพเวกเตอร์</b>${f('anth','Anthropic API key','sk-ant-…',1)}${f('anthModel','รุ่น','claude-opus-5-5')}</div>
   <div class="box"><b>ElevenLabs — เสียงบรรยายเสียงของคุณ</b>${f('el','ElevenLabs API key','',1)}${f('elVoice','Voice ID ของเสียงคุณ','')}${f('elModel','รุ่นเสียง (ต้องรองรับภาษาไทย)','eleven_v3')}</div>
-  <div class="box"><b>AI สร้างภาพ — ภาพสมจริง ใช้แทนภาพเวกเตอร์เมื่อใส่ key</b><span class="lb">ผู้ให้บริการ</span><div class="chips">${[['gemini','Google Gemini'],['openai','OpenAI']].map(([k,v])=>`<button class="chip ${K.imgProv===k?'on':''}" data-act="kprov" data-v="${k}">${v}</button>`).join('')}</div>${f('img','API key ของผู้ให้บริการภาพ','',1)}${f('imgModel','รุ่นภาพ (เว้นว่าง = '+IMGDEF[K.imgProv==='openai'?'openai':'gemini']+')','')}</div>`;
+  <div class="box"><b>AI สร้างภาพ — ภาพสมจริง ใช้แทนภาพเวกเตอร์เมื่อใส่ key</b><span class="lb">ผู้ให้บริการ</span><div class="chips">${[['openai','OpenAI (ถูกสุด)'],['gemini','Google Gemini']].map(([k,v])=>`<button class="chip ${K.imgProv===k?'on':''}" data-act="kprov" data-v="${k}">${v}</button>`).join('')}</div>${K.imgProv==='openai'?`<span class="lb">คุณภาพภาพ (ยิ่งสูงยิ่งแพง)</span><div class="chips">${Object.entries(IMGQ).map(([k,v])=>`<button class="chip ${K.imgQ===k?'on':''}" data-act="kq" data-v="${k}">${v}</button>`).join('')}</div><p class="mute" style="margin:6px 0 0">ประหยัด ราว 0.2 บาทต่อภาพ คลิป 6 ฉากราว 1–2 บาท (ราคาโดยประมาณ ดูยอดจริงในบัญชี OpenAI)</p>`:''}${f('img','API key ของผู้ให้บริการภาพ','',1)}${f('imgModel','รุ่นภาพ (เว้นว่าง = '+IMGDEF[K.imgProv==='openai'?'openai':'gemini']+')','')}</div>`;
   $('#sheet').hidden=false}
 const LISTS=`bg: ${Object.keys(BG).join(',')}; fx: ${Object.keys(FX).join(',')}; camera: ${Object.keys(CAM).join(',')}; loop: ${Object.keys(LOOP).join(',')}; sfx: ${Object.keys(SFXN).join(',')}`;
 const SCENE_SHAPE='{"text":"คำบรรยายภาษาไทย ไม่เกิน 80 ตัวอักษร","visual":"English description of what the picture shows","bg":"...","fx":"...","camera":"...","sfx":"...","actors":[{"emoji":"🐰","x":30,"y":60,"size":28,"loop":"..."}]}';
@@ -644,7 +645,7 @@ async function roll(){let list;
 actors 1-3 ตัว ใช้อีโมจิตัวเดียวต่อ actor, x 20-80, y 30-60, size 22-40`,{signal:sig,cache:false,modelTier:'quick'}));
     if(!Array.isArray(r)||!r.length){if(r)toast(AIERR.invalid_json);return}list=r.slice(0,3)}
   S.ideas=list.map(mkIdea);S.pick=null;S.pickArt=null;renderHome()}
-async function pstyle(v){S.pickArt=v;const it=S.ideas[S.pick];renderHome();if(!it||!canDraw()||it.prev[v])return;
+async function pstyle(v){S.pickArt=v;const it=S.ideas[S.pick];renderHome();if(!it||!canDraw()||(EXT&&K.img)||it.prev[v])return;
   const sc={prompt:it.visual,text:it.line,bg:null};const ok=await runAI('AI กำลังวาดภาพพรีวิวตามสไตล์ที่เลือก… ราวครึ่งนาทีถึงสองนาที',async sig=>{await drawOne({art:v,aiChars:true,chars:it.characters,ratio:'9:16'},sc,sig);return 1},true);
   if(ok){it.prev[v]=sc.bg.src;if(S.view==='home')renderHome()}}
 function makeIdea(){const it=S.ideas[S.pick];if(!it)return;const art=S.pickArt||'flat';
@@ -676,7 +677,7 @@ ${st.aiChars?`Include the characters in the picture. Main characters (keep their
 Rules: output ONLY the <svg>...</svg> markup, nothing before or after. No <text>, <script>, <image>, <foreignObject>, <style>, animation tags, fonts or external references. Cover the whole canvas with a background. Put the main subject in the upper 62% of the frame and keep the lower part calm, because a caption is drawn there. Build depth with layered shapes and gradients; make characters expressive and charming. Keep the markup under ${ART[st.art][2]==='2d'?9000:15000} characters.`}
 async function drawOne(st,sc,sig){const[W,H]=dims(st);
   if(EXT&&K.img){const p=`${ART[st.art][1].replace(D3,'').replace(RL,'')}. Scene: ${sc.prompt||sc.text||'a calm storybook landscape'}. ${st.aiChars?`Main characters (keep their look consistent): ${st.chars||'as the scene describes'}.`:'Setting only, no people, animals or characters.'} Aspect ratio ${st.ratio}. Put the main subject in the upper two thirds and keep the lower third calm and uncluttered. No text, letters, captions, watermarks or logos anywhere in the image.`;
-    sc.bg={type:'img',src:await imgGen(p,W,H,st.ratio,sig)};return}
+    sc.bg={type:'img',src:await imgGen(p,W,H,st.ratio,sig)};if(st.aiChars&&sc.actors)sc.actors=[];return}
   const{text}=await SAMPLE(svgPrompt(st,sc,W,H),{signal:sig,cache:false});const s=cleanSvg(text,W,H);if(!s)throw{code:'nosvg'};sc.bg={type:'img',src:svgUrl(s)}}
 async function aiDraw(){const st=S.st,sc=cur();const ok=await runAI('AI กำลังวาดฉากนี้… ใช้เวลาราวครึ่งนาทีถึงสองนาที',async sig=>{await drawOne(st,sc,sig);return 1},canDraw());if(ok){changed();renderPanel()}}
 async function aiDrawAll(){const st=S.st;let n=0;await runAI('AI กำลังวาดทุกฉาก…',async sig=>{for(let i=0;i<st.scenes.length;i++){if(sig.aborted)break;$('#busyT').textContent=`AI กำลังวาดฉาก ${i+1} จาก ${st.scenes.length}… กดหยุดได้ทุกเมื่อ ภาพที่เสร็จแล้วจะยังอยู่`;await drawOne(st,st.scenes[i],sig);n++;changed()}return 1},canDraw());if(n){changed();renderPanel();toast(`วาดเสร็จ ${n} ฉาก`)}}
@@ -819,7 +820,7 @@ let delArm=null;
 const ACT={
  home(){clearTimeout(saveT);if(S.st&&!S.st.sample)DB.put(S.st);go('home')},
  blank(){const st=normStory({title:'เรื่องใหม่',scenes:[{text:'พิมพ์ประโยคเปิดเรื่องของคุณที่นี่',bg:'meadow',actors:[A('🐰',50,56,30)]}]});S.stories.unshift(st);DB.put(st);openEditor(st)},
- settings(){renderSet()},kprov(v){K.imgProv=v;saveK();renderSet()},kmode(v){K.mode=v;saveK();setMode();if(!$('#sheet').hidden)renderSet();else if(S.view==='home')renderHome();if(v==='api'&&!K.anth&&$('#sheet').hidden)renderSet()},elAll(){elRun(true)},elOne(){elRun(false)},
+ settings(){renderSet()},kprov(v){K.imgProv=v;saveK();renderSet()},kq(v){K.imgQ=v;saveK();renderSet()},kmode(v){K.mode=v;saveK();setMode();if(!$('#sheet').hidden)renderSet();else if(S.view==='home')renderHome();if(v==='api'&&!K.anth&&$('#sheet').hidden)renderSet()},elAll(){elRun(true)},elOne(){elRun(false)},
  closeSet(){$('#sheet').hidden=true;if(S.view==='home')renderHome();else renderPanel()},
  roll(){roll()},pickIdea(v){S.pick=+v;S.pickArt=null;renderHome()},pg(v){S.pg=v;renderHome()},pstyle(v){pstyle(v)},makeIdea(){makeIdea()},
  aiStory(){aiStory()},hn(v){S.n=+v;S.idea=$('#f-idea').value;renderHome()},htone(v){S.tone=v;S.idea=$('#f-idea').value;renderHome()},
