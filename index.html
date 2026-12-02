@@ -340,9 +340,20 @@ const MIME={mp4:'video/mp4',webm:'video/webm',png:'image/png',json:'application/
 const extDL={async save({filename,data}){const blob=new Blob([data],{type:MIME[filename.split('.').pop()]||'application/octet-stream'});
   try{const f=new File([blob],filename,{type:blob.type});if(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return{status:'saved'}}}catch(e){if(e&&e.name==='AbortError')throw{code:'declined'}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000);return{status:'saved'}}};
+/* no Claude key: the image provider's own text model writes the stories, so one key is enough to go from a topic to a finished clip */
+async function altSample(prompt,o={}){let r,text='';
+  if(K.imgProv==='openai'){for(const m of['gpt-5-mini','gpt-4.1-mini','gpt-4o-mini']){r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+K.img},body:JSON.stringify({model:m,messages:[{role:'user',content:prompt}]}),signal:o.signal});if(r.status!==400&&r.status!==404)break}
+    if(!r.ok)throw{code:httpCode(r.status)};const j=await r.json();text=(((j.choices||[])[0]||{}).message||{}).content||''}
+  else{for(const m of['gemini-2.5-flash','gemini-2.0-flash']){r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':K.img},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]}),signal:o.signal});if(r.status!==400&&r.status!==404)break}
+    if(!r.ok)throw{code:httpCode(r.status)};const j=await r.json();text=((((j.candidates||[])[0]||{}).content||{}).parts||[]).map(p=>p.text||'').join('')}
+  if(!text.trim())throw{code:'empty_completion'};return{text,truncated:false}}
+altSample.json=async(p,o)=>{const{text}=await altSample(p,o),tp=s=>{try{return JSON.parse(s)}catch(e){return undefined}};let v=tp(text);
+  if(v===undefined){const m=text.match(/```(?:json)?\s*([\s\S]*?)```/);if(m)v=tp(m[1])}
+  if(v===undefined){const a=text.search(/[\[{]/),b=Math.max(text.lastIndexOf('}'),text.lastIndexOf(']'));if(a>=0&&b>a)v=tp(text.slice(a,b+1))}
+  if(v===undefined)throw{code:'invalid_json'};return v};
 if(!K.mode)K.mode=K.anth?'api':'free';
-const setMode=()=>{if(EXT)SAMPLE=K.mode==='api'&&K.anth?extSample:null};
-const modeUI=()=>`<div class="chips">${[['free','ฟรี ไม่ใช้ Claude'],['api','Claude API']].map(([k,v])=>`<button class="chip ${K.mode===k?'on':''}" data-act="kmode" data-v="${k}">${v}</button>`).join('')}</div><p class="mute" style="margin:6px 0 0">${K.mode==='api'?(K.anth?'AI แต่งเรื่อง สุ่มไอเดีย และวาดภาพให้ คิดเงินตามการใช้จาก key ของคุณ':'ยังไม่ได้ใส่ Claude API key กด ⚙ ตั้งค่า เพื่อใส่'):'ไม่เสียเงิน ใช้ไอเดียสำเร็จรูปและแต่งเองในแอป ปุ่ม AI แต่งเรื่องจะปิดไว้'}</p>`;
+const setMode=()=>{if(EXT)SAMPLE=K.mode==='api'&&K.anth?extSample:K.img?altSample:null};
+const modeUI=()=>`<div class="chips">${[['free','ไม่ใช้ Claude'],['api','Claude API']].map(([k,v])=>`<button class="chip ${K.mode===k?'on':''}" data-act="kmode" data-v="${k}">${v}</button>`).join('')}</div><p class="mute" style="margin:6px 0 0">${K.mode==='api'?(K.anth?'AI แต่งเรื่อง สุ่มไอเดีย และวาดภาพให้ คิดเงินตามการใช้จาก key ของคุณ':'ยังไม่ได้ใส่ Claude API key กด ⚙ ตั้งค่า เพื่อใส่'):K.img?'ใช้ key ภาพของคุณแต่งเรื่องให้ด้วย พิมพ์หัวข้อแล้วกด "ให้ AI แต่งเรื่อง" ได้เลย (ค่าแต่งเรื่องไม่ถึง 1 บาทต่อเรื่อง)':'ไม่เสียเงิน ใช้ไอเดียสำเร็จรูปและแต่งเองในแอป ปุ่ม AI แต่งเรื่องจะปิดไว้'}</p>`;
 if(EXT){setMode();DL=extDL}
 const cur=()=>S.st.scenes[S.si];
 const selA=()=>cur()?.actors.find(a=>a.id===S.sel)||null;
