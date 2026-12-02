@@ -204,7 +204,7 @@ const ENT={none:'อยู่เลย',fade:'จางเข้า',pop:'เด
 const LOOP={none:'นิ่ง',float:'ลอย',bounce:'กระโดด',sway:'โยก',pulse:'เต้นตุบ',spin:'หมุน',walk:'เดิน',shake:'สั่น'};
 const SFXN={none:'ไม่มี',pop:'ป๊อป',whoosh:'วูบ',chime:'กริ๊ง',boom:'ตูม',twinkle:'วิ้ง',sad:'เศร้า'};
 const MUSICN={none:'ไม่มี',calm:'อบอุ่น',playful:'สนุก',mystery:'ลึกลับ',epic:'ยิ่งใหญ่',file:'ไฟล์ของฉัน'};
-const CAPS={karaoke:'คาราโอเกะ',pop:'เด้งทีละบรรทัด',type:'พิมพ์ทีละคำ',plain:'เรียบ',off:'ซ่อน'};
+const CAPS={word:'ทีละคำ',karaoke:'คาราโอเกะ',pop:'เด้งทีละบรรทัด',type:'พิมพ์ทีละคำ',plain:'เรียบ',off:'ซ่อน'};
 const POS={top:'บน',middle:'กลาง',bottom:'ล่าง'};
 const FONTS=['Mitr','Kanit','Itim','Sriracha','Charm','Chonburi'];
 const COLORS=['#ffffff','#fff3b0','#ffb72b','#ff6b7a','#6fe0c2','#7fc8ff','#c9a7ff','#14121f'];
@@ -269,9 +269,9 @@ function normScene(s={}){let bg={type:'preset',preset:'meadow'};
 function normStory(s={}){const c=s.cap||{},v=s.voice||{};
   return{id:uid(),title:String(s.title||'เรื่องใหม่').slice(0,80),ratio:RATIO[s.ratio]?s.ratio:'9:16',art:ART[s.art]?s.art:'flat',chars:String(s.chars||s.characters||'').slice(0,400),aiChars:s.aiChars!==false,
     music:MUSICN[s.music]&&s.music!=='file'?s.music:(s.music==='file'&&s.musicFile?'file':'calm'),musicVol:clamp(s.musicVol==null?.5:+s.musicVol,0,1),musicFile:typeof s.musicFile==='string'&&s.musicFile.startsWith('data:audio/')?s.musicFile:null,
-    mark:String(s.mark||'').slice(0,40),bar:!!s.bar,
+    mark:String(s.mark||'').slice(0,40),bar:!!s.bar,mascot:s.mascot!==false,
     voice:{mode:v.mode==='off'?'off':'auto',name:['buttery','airy','glassy','rounded'].includes(v.name)?v.name:'buttery',rate:clamp(+v.rate||1,.7,1.5)},
-    cap:{style:CAPS[c.style]?c.style:'karaoke',pos:POS[c.pos]?c.pos:'bottom',font:FONTS.includes(c.font)?c.font:'Mitr',size:clamp(+c.size||7,3,14),color:c.color||'#ffffff',hi:c.hi||'#ffb72b',box:!!c.box},
+    cap:{style:CAPS[c.style]?c.style:'word',pos:POS[c.pos]?c.pos:'bottom',font:FONTS.includes(c.font)?c.font:'Mitr',size:clamp(+c.size||4.9,3,14),color:c.color||'#ffffff',hi:c.hi||'#ffb72b',box:!!c.box},
     scenes:(Array.isArray(s.scenes)?s.scenes:[]).slice(0,40).map(normScene),updated:Date.now()}}
 const A=(emoji,x,y,size,loop='float',enter='pop',flip=false)=>({emoji,x,y,size,loop,enter,flip});
 const SAMPLES=[
@@ -424,6 +424,27 @@ function drawFilter(x,f,W,H){if(f==='none')return;x.save();
   else if(f==='dream'){x.fillStyle='rgba(255,170,220,.14)';x.fillRect(0,0,W,H);vig('rgba(255,255,255,.4)')}
   else if(f==='dark'){x.fillStyle='rgba(8,8,45,.4)';x.fillRect(0,0,W,H);vig('rgba(0,0,0,.5)')}
   x.restore()}
+/* ---------- narrator mascot: one uploaded character that stands bottom-centre in every scene, sways and moves its mouth while the caption is spoken ---------- */
+const MAS={src:null,size:40,mx:51.5,my:32,mw:56,mh:9};
+try{Object.assign(MAS,JSON.parse(localStorage.getItem('reel-mascot')||'{}'))}catch(e){}
+const saveMas=()=>{try{localStorage.setItem('reel-mascot',JSON.stringify(MAS));return true}catch(e){return false}};
+const masOn=st=>!!(st.mascot!==false&&MAS.src);
+/* with a mascot the frame splits in two: the scene picture gets the top box, the mascot stands in the strip below, so neither covers the other */
+const boxOf=(st,W,H)=>masOn(st)?Math.round(H*(1-clamp(MAS.size,20,50)/100)-Math.min(W,H)*.02):H;
+async function cutBg(u){const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=u}),w=im.naturalWidth,h=im.naturalHeight,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(im,0,0);const d=g.getImageData(0,0,w,h),p=d.data;
+  if(p[3]<20)return u;const r0=p[0],g0=p[1],b0=p[2],seen=new Uint8Array(w*h),st=[];const near=i=>Math.abs(p[i]-r0)+Math.abs(p[i+1]-g0)+Math.abs(p[i+2]-b0)<70;
+  const push=(X,Y)=>{const k=Y*w+X;if(seen[k])return;seen[k]=1;if(near(k*4))st.push(k)};for(let X=0;X<w;X++){push(X,0);push(X,h-1)}for(let Y=0;Y<h;Y++){push(0,Y);push(w-1,Y)}
+  while(st.length){const k=st.pop(),X=k%w,Y=(k-X)/w;p[k*4+3]=0;if(X>0)push(X-1,Y);if(X<w-1)push(X+1,Y);if(Y>0)push(X,Y-1);if(Y<h-1)push(X,Y+1)}
+  let x0=w,y0=h,x1=0,y1=0;for(let Y=0;Y<h;Y++)for(let X=0;X<w;X++)if(p[(Y*w+X)*4+3]>20){if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y}
+  if(x1<=x0||y1<=y0)return u;g.putImageData(d,0,0);const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);return o.toDataURL('image/png')}
+function drawMascot(x,st,sc,t,dur,W,H){if(!masOn(st))return;const im=getImg(MAS.src);if(!im)return;const iw=im.naturalWidth,ih=im.naturalHeight;let h=H*clamp(MAS.size,20,50)/100,w=h*iw/ih;if(w>W*.92){w=W*.92;h=w*ih/iw}
+  const talk=sc.text.trim()&&t>.15&&t<dur-.3,gate=Math.sin(t*2.9)>-.55?1:0,open=talk?gate*clamp(Math.abs(Math.sin(t*10.5))*.65+Math.sin(t*17.3)*.35,0,1):0;
+  const ph=(t%3.4)/3.4,hop=ph<.1?-Math.sin(ph/.1*Math.PI)*H*.012:0,rot=Math.sin(t*1.4)*.03+(talk?Math.sin(t*5.2)*.012:0),sy=1+Math.sin(t*2.6)*.012+open*.018,sx=1-(sy-1)*.6;
+  x.save();x.fillStyle='rgba(0,0,0,.22)';x.beginPath();x.ellipse(W/2,H*.985,w*.36,h*.03,0,0,6.2832);x.fill();
+  x.translate(W/2,H*.985+hop);x.rotate(rot);x.scale(sx,sy);x.drawImage(im,-w/2,-h,w,h);
+  if(open>.02){const k=1+open*.6,mw=MAS.mw/100*w,mh=MAS.mh/100*h,X0=-w/2+(MAS.mx-MAS.mw/2)/100*w,Y0=-h+(MAS.my-MAS.mh/2)/100*h;x.beginPath();x.ellipse(X0+mw/2,Y0+mh*k/2,mw/2,mh*k/2,0,0,6.2832);x.clip();
+    x.drawImage(im,(MAS.mx-MAS.mw/2)/100*iw,(MAS.my-MAS.mh/2)/100*ih,MAS.mw/100*iw,MAS.mh/100*ih,X0,Y0,mw,mh*k)}
+  x.restore()}
 /* ---------- style looks: procedural filters that give every art style its own feel without any AI drawing ---------- */
 const LK={pat:{}};
 function lkTile(n){if(LK.pat[n])return LK.pat[n];const c=document.createElement('canvas'),s=c.width=c.height={grain:128,paper:256,dots:8,hatch:8,cross:8,weave:6,tri:96,iso:32,fold:128,stroke:96}[n],g=c.getContext('2d');let r=n.length*7919+17;const rnd=()=>{r=(r*1103515245+12345)&0x7fffffff;return(r>>>8)%1000/1000},gray=v=>{v=v|0;return`rgb(${v},${v},${v})`};
@@ -505,20 +526,26 @@ function rr(x,X,Y,w,h,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);
 function drawCaption(x,st,sc,t,dur,W,H){const c=st.cap,text=sc.text.trim();if(!text||c.style==='off')return;const U=Math.min(W,H),fs=c.size/100*U;
   x.save();x.font=`600 ${fs}px "${c.font}","IBM Plex Sans Thai",sans-serif`;x.textAlign='left';x.textBaseline='middle';x.lineJoin='round';
   const L=layout(x,text,W*.86),lh=fs*1.5,prog=clamp((t-.15)/Math.max(.6,dur-.7),0,1);let lines=L.lines,hi=-1,upto=1e9,al=1,pop=1;
+  if(c.style==='word'){const ch=[];let cu='';for(const ln of L.lines){if(cu&&/[\w.,!?]$/.test(cu))cu+=' ';for(const s of ln.s){cu+=s.t;if(cu.trim().length>=7){ch.push(cu.trim());cu=''}}}if(cu.trim()){if(ch.length&&cu.trim().length<4)ch[ch.length-1]+=cu.trim();else ch.push(cu.trim())}
+    const tot=ch.reduce((a,b)=>a+b.length,0),at=prog*tot;let acc=0,k=0,p=1;for(;k<ch.length;k++){if(at<acc+ch[k].length||k===ch.length-1){p=(at-acc)/ch[k].length;break}acc+=ch[k].length}
+    const wd=ch[k],tw=x.measureText(wd).width,z=Math.min(1,W*.86/tw)*(.8+.2*back(clamp(p*5,0,1))),ps=sc.capPos==='auto'?c.pos:sc.capPos,mb=masOn(st),cy=ps==='top'?H*.1+lh/2:ps==='middle'&&!mb?H/2:(mb?Math.min(H*.88,boxOf(st,W,H)-U*.03):H*.88)-lh/2;
+    x.translate(W/2,cy);x.scale(z,z);x.textAlign='center';if(c.box){x.fillStyle='rgba(0,0,0,.6)';rr(x,-tw/2-fs*.4,-lh/2+2,tw+fs*.8,lh-4,fs*.3);x.fill()}else{x.strokeStyle=c.color==='#14121f'?'#fff':'#000';x.lineWidth=fs*.22;x.strokeText(wd,0,0)}x.fillStyle=c.color;x.fillText(wd,0,0);x.restore();return}
   if(c.style==='karaoke')hi=Math.floor(prog*L.n);
   else if(c.style==='type')upto=Math.floor(prog*1.12*L.n);
   else if(c.style==='plain')al=clamp(t/.4,0,1);
   else if(c.style==='pop'){const f=prog*lines.length,li=Math.min(lines.length-1,Math.floor(f));lines=[lines[li]];pop=back(clamp((f-li)*lines.length*3+.0,0,1)*.999+.001);pop=.6+.4*back(clamp((f-li)*4,0,1))}
-  const h=lines.length*lh,pos=sc.capPos==='auto'?c.pos:sc.capPos;let y0=pos==='top'?H*.1:pos==='middle'?(H-h)/2:H*.88-h;
+  const h=lines.length*lh,pos=sc.capPos==='auto'?c.pos:sc.capPos;let y0=pos==='top'?H*.1:pos==='middle'&&!masOn(st)?(H-h)/2:(masOn(st)?Math.min(H*.88,boxOf(st,W,H)-U*.03):H*.88)-h;
   x.globalAlpha=al;x.translate(W/2,y0+h/2);x.scale(pop,pop);x.translate(-W/2,-(y0+h/2));
   lines.forEach((ln,li)=>{const lx=(W-ln.w)/2,ly=y0+li*lh+lh/2;if(c.box){x.fillStyle='rgba(0,0,0,.6)';rr(x,lx-fs*.4,ly-lh/2+2,ln.w+fs*.8,lh-4,fs*.3);x.fill()}
     let px=lx;if(!c.box){x.strokeStyle=c.color==='#14121f'?'#fff':'#000';x.lineWidth=fs*.2;for(const s of ln.s){if(s.i<=upto)x.strokeText(s.t,px,ly);px+=s.w}}
     px=lx;for(const s of ln.s){if(s.i<=upto){x.fillStyle=(hi>=0&&s.i<=hi)?c.hi:c.color;x.fillText(s.t,px,ly)}px+=s.w}});
   x.restore()}
 function renderScene(x,st,sc,t,W,H,frozen,noCam,frac){const dur=sceneDur(sc);x.save();x.beginPath();x.rect(0,0,W,H);x.clip();
-  const[s,tx,ty]=noCam?[1,0,0]:camOf(sc.camera,t,dur,W,H);x.save();x.translate(W/2+tx,H/2+ty);x.scale(s,s);x.translate(-W/2,-H/2);
-  drawBg(x,sc,t,W,H,tx);sc.actors.forEach((a,i)=>drawActor(x,a,t,i,W,H,frozen));x.restore();
-  drawFx(x,sc.fx,t,W,H);if(sc.bg.type!=='img'&&st.look!==false)drawLook(x,st.art,t,W,H);drawFilter(x,sc.filter,W,H);drawCaption(x,st,sc,frozen?dur:t,dur,W,H);
+  const[s,tx,ty]=noCam?[1,0,0]:camOf(sc.camera,t,dur,W,H);const mb=masOn(st),bh=boxOf(st,W,H);
+  if(mb){x.save();drawBg(x,sc,t,W,H,0);x.fillStyle='rgba(14,12,26,.82)';x.fillRect(0,0,W,H);x.restore()}
+  x.save();if(mb){x.beginPath();x.rect(0,0,W,bh);x.clip()}x.translate(W/2+tx,bh/2+ty*bh/H);x.scale(s,s);x.translate(-W/2,-bh/2);
+  drawBg(x,sc,t,W,bh,tx);sc.actors.forEach((a,i)=>drawActor(x,a,t,i,W,bh,frozen));x.restore();
+  drawFx(x,sc.fx,t,W,H);if(sc.bg.type!=='img'&&st.look!==false)drawLook(x,st.art,t,W,H);drawFilter(x,sc.filter,W,H);drawMascot(x,st,sc,t,dur,W,H);drawCaption(x,st,sc,frozen?dur:t,dur,W,H);
   const U=Math.min(W,H);
   if(st.mark){x.font=`500 ${U*.034}px "Mitr",sans-serif`;x.textAlign='right';x.textBaseline='top';x.fillStyle='rgba(255,255,255,.75)';x.strokeStyle='rgba(0,0,0,.5)';x.lineWidth=3;x.strokeText(st.mark,W-U*.04,U*.05);x.fillText(st.mark,W-U*.04,U*.05)}
   if(st.bar&&frac!=null){x.fillStyle='rgba(255,255,255,.25)';x.fillRect(0,0,W,U*.012);x.fillStyle=st.cap.hi;x.fillRect(0,0,W*frac,U*.012)}
@@ -620,6 +647,10 @@ function renderSet(){const f=(k,lb,ph,pw)=>`<label class="lb" for="k-${k}">${lb}
   $('#sheetIn').innerHTML=`<div class="row"><h2 class="grow" style="font-size:18px">ตั้งค่า API key</h2><button class="btn sm pri" data-act="closeSet">เสร็จ</button></div>
   <p class="mute" style="margin:0">key เก็บไว้ในเครื่องนี้เท่านั้น และถูกส่งไปหาผู้ให้บริการเจ้าของ key โดยตรง ช่องไหนไม่ใช้เว้นว่างได้</p>
   <div class="box"><b>โหมดใช้งาน</b>${modeUI()}</div>
+  <div class="box"><b>ย้ายการตั้งค่าไปเครื่องอื่น (เช่น มือถือ)</b><p class="mute" style="margin:6px 0 0">เครื่องนี้: กดคัดลอกรหัส แล้วส่งให้ตัวเองเท่านั้น (รหัสมี key ของคุณอยู่ข้างใน) เครื่องใหม่: วางรหัสในช่องด้านล่างแล้วกดนำเข้า</p>
+   <div class="row" style="margin-top:8px"><button class="btn sm pri grow" data-act="kexport">📋 คัดลอกรหัสตั้งค่า</button></div>
+   <label class="lb" for="k-code">วางรหัสจากเครื่องอื่น</label><input type="password" id="k-code" placeholder="MN1…" autocomplete="off" autocapitalize="off" spellcheck="false">
+   <div class="row" style="margin-top:8px"><button class="btn sm grow" data-act="kimport">นำเข้ารหัส</button></div></div>
   <div class="box"><b>Claude — แต่งเรื่อง สุ่มไอเดีย วาดภาพเวกเตอร์</b>${f('anth','Anthropic API key','sk-ant-…',1)}${f('anthModel','รุ่น','claude-opus-5-5')}</div>
   <div class="box"><b>ElevenLabs — เสียงบรรยายเสียงของคุณ</b>${f('el','ElevenLabs API key','',1)}${f('elVoice','Voice ID ของเสียงคุณ','')}${f('elModel','รุ่นเสียง (ต้องรองรับภาษาไทย)','eleven_v3')}</div>
   <div class="box"><b>AI สร้างภาพ — ภาพสมจริง ใช้แทนภาพเวกเตอร์เมื่อใส่ key</b><span class="lb">ผู้ให้บริการ</span><div class="chips">${[['openai','OpenAI (ถูกสุด)'],['gemini','Google Gemini']].map(([k,v])=>`<button class="chip ${K.imgProv===k?'on':''}" data-act="kprov" data-v="${k}">${v}</button>`).join('')}</div>${K.imgProv==='openai'?`<span class="lb">คุณภาพภาพ (ยิ่งสูงยิ่งแพง)</span><div class="chips">${Object.entries(IMGQ).map(([k,v])=>`<button class="chip ${K.imgQ===k?'on':''}" data-act="kq" data-v="${k}">${v}</button>`).join('')}</div><p class="mute" style="margin:6px 0 0">ประหยัด ราว 0.2 บาทต่อภาพ คลิป 6 ฉากราว 1–2 บาท (ราคาโดยประมาณ ดูยอดจริงในบัญชี OpenAI)</p>`:''}${f('img','API key ของผู้ให้บริการภาพ','',1)}${f('imgModel','รุ่นภาพ (เว้นว่าง = '+IMGDEF[K.imgProv==='openai'?'openai':'gemini']+')','')}</div>`;
@@ -675,9 +706,9 @@ Art style: ${ART[st.art][1]}.
 Scene: ${sc.prompt||sc.text||'a calm storybook landscape'}.
 ${st.aiChars?`Include the characters in the picture. Main characters (keep their look consistent across scenes): ${st.chars||'as the scene describes'}.`:'Draw the setting only: no people, animals or characters.'}
 Rules: output ONLY the <svg>...</svg> markup, nothing before or after. No <text>, <script>, <image>, <foreignObject>, <style>, animation tags, fonts or external references. Cover the whole canvas with a background. Put the main subject in the upper 62% of the frame and keep the lower part calm, because a caption is drawn there. Build depth with layered shapes and gradients; make characters expressive and charming. Keep the markup under ${ART[st.art][2]==='2d'?9000:15000} characters.`}
-async function drawOne(st,sc,sig){const[W,H]=dims(st);
-  if(EXT&&K.img){const p=`${ART[st.art][1].replace(D3,'').replace(RL,'')}. Scene: ${sc.prompt||sc.text||'a calm storybook landscape'}. ${st.aiChars?`Main characters (keep their look consistent): ${st.chars||'as the scene describes'}.`:'Setting only, no people, animals or characters.'} Aspect ratio ${st.ratio}. Put the main subject in the upper two thirds and keep the lower third calm and uncluttered. No text, letters, captions, watermarks or logos anywhere in the image.`;
-    sc.bg={type:'img',src:await imgGen(p,W,H,st.ratio,sig)};if(st.aiChars&&sc.actors)sc.actors=[];return}
+async function drawOne(st,sc,sig){const[W,H0]=dims(st),mb=masOn(st),H=boxOf(st,W,H0),r=W/H,ratio=!mb?st.ratio:r>1.4?'16:9':r>.9?'1:1':r>.7?'4:5':'9:16',[gw,gh]=ratio==='1:1'?[1,1]:ratio==='16:9'?[3,2]:[2,3];
+  if(EXT&&K.img){const p=`${ART[st.art][1].replace(D3,'').replace(RL,'')}. Scene: ${sc.prompt||sc.text||'a calm storybook landscape'}. ${st.aiChars?`Main characters (keep their look consistent): ${st.chars||'as the scene describes'}.`:'Setting only, no people, animals or characters.'} Aspect ratio ${ratio}. ${mb?'Keep the main subject centered and fully inside the frame with a little margin on every side.':'Put the main subject in the upper two thirds and keep the lower third calm and uncluttered.'} No text, letters, captions, watermarks or logos anywhere in the image.`;
+    sc.bg={type:'img',src:await imgGen(p,gw,gh,ratio,sig)};if(st.aiChars&&sc.actors)sc.actors=[];return}
   const{text}=await SAMPLE(svgPrompt(st,sc,W,H),{signal:sig,cache:false});const s=cleanSvg(text,W,H);if(!s)throw{code:'nosvg'};sc.bg={type:'img',src:svgUrl(s)}}
 async function aiDraw(){const st=S.st,sc=cur();const ok=await runAI('AI กำลังวาดฉากนี้… ใช้เวลาราวครึ่งนาทีถึงสองนาที',async sig=>{await drawOne(st,sc,sig);return 1},canDraw());if(ok){changed();renderPanel()}}
 async function aiDrawAll(){const st=S.st;let n=0;await runAI('AI กำลังวาดทุกฉาก…',async sig=>{for(let i=0;i<st.scenes.length;i++){if(sig.aborted)break;$('#busyT').textContent=`AI กำลังวาดฉาก ${i+1} จาก ${st.scenes.length}… กดหยุดได้ทุกเมื่อ ภาพที่เสร็จแล้วจะยังอยู่`;await drawOne(st,st.scenes[i],sig);n++;changed()}return 1},canDraw());if(n){changed();renderPanel();toast(`วาดเสร็จ ${n} ฉาก`)}}
@@ -782,7 +813,12 @@ function renderPanel(){const st=S.st,sc=cur(),P=$('#panel');if(!sc){P.innerHTML=
    <label class="sw" style="margin-top:12px"><input type="checkbox" id="f-box" data-set="cap.box" ${c.box?'checked':''}>แถบพื้นหลังใต้ข้อความ</label>
    <span class="lb">สัดส่วนคลิป</span>${chips('st.ratio',{'9:16':'9:16 แนวตั้ง','4:5':'4:5 ฟีด','1:1':'1:1 จัตุรัส','16:9':'16:9 แนวนอน'},st.ratio)}
    <label class="lb" for="f-mark">ลายน้ำชื่อช่อง</label><input type="text" id="f-mark" data-set="st.mark" maxlength="40" value="${esc(st.mark)}" placeholder="@ชื่อช่อง">
-   <label class="sw" style="margin-top:12px"><input type="checkbox" id="f-bar" data-set="st.bar" ${st.bar?'checked':''}>แถบความคืบหน้าบนคลิป</label>`}
+   <label class="sw" style="margin-top:12px"><input type="checkbox" id="f-bar" data-set="st.bar" ${st.bar?'checked':''}>แถบความคืบหน้าบนคลิป</label>
+   <div class="box" style="margin-top:14px"><b>มาสคอตผู้เล่าเรื่อง</b><p class="mute" style="margin:6px 0 0">ยืนกลางล่างของคลิปทุกฉากตั้งแต่ต้นจนจบ ขยับตัวและขยับปากตามจังหวะคำบรรยาย ใช้รูปพื้นขาวหรือพื้นใสได้ แอปตัดพื้นหลังให้</p>
+    <div class="row" style="margin-top:8px"><label class="btn grow"><input type="file" accept="image/*" hidden data-file="mascot">${MAS.src?'เปลี่ยนรูปมาสคอต':'อัปโหลดรูปมาสคอต'}</label>${MAS.src?'<button class="btn" data-act="masDel">เอาออก</button>':''}</div>
+    ${MAS.src?`<label class="sw" style="margin-top:12px"><input type="checkbox" id="f-mas" data-set="st.mascot" ${st.mascot!==false?'checked':''}>แสดงมาสคอตในเรื่องนี้</label>
+    ${[['size','ขนาด (% ของความสูงจอ)',20,50],['mx','ปาก: ซ้าย–ขวา',10,90],['my','ปาก: บน–ล่าง',5,95],['mw','ปาก: ความกว้าง',8,90],['mh','ปาก: ความสูง',3,30]].map(([k,lb,a,b])=>`<label class="lb" for="m-${k}">${lb}</label><input type="range" id="m-${k}" data-mas="${k}" min="${a}" max="${b}" step="0.5" value="${MAS[k]}">`).join('')}
+    <p class="mute" style="margin:6px 0 0">ถ้าปากขยับไม่ตรงตำแหน่ง เลื่อนแถบ "ปาก" จนวงที่ขยับทับปากของมาสคอตพอดี</p>`:''}</div>`}
   P.innerHTML=h}
 const artG=()=>S.artG||ART[S.st.art][2];
 const TPL={hook:{text:'เรื่องนี้เปลี่ยนความคิดฉันไปตลอดกาล',bg:'ink',camera:'punch',capPos:'middle',sfx:'pop',actors:[A('❗',50,24,30,'pulse')]},
@@ -812,15 +848,17 @@ async function expVideo(q){const st=S.st;if(!st.scenes.length)return;const[W,H]=
   E.mode='export';E.ctx=ctx;E.k=k;E.voiceOn=false;rec.start(250);await musicStart(st);E.onEnd=()=>setTimeout(()=>{try{rec.stop()}catch(e){fin(false)}},350);E.playing=true;startScene(0)}
 const fname=(st,ext)=>(st.title.replace(/[\\/:*?"<>|]/g,' ').trim()||'story')+'.'+ext;
 async function dlSave(filename,data){if(!DL)return toast('มุมมองนี้บันทึกไฟล์ไม่ได้');try{await DL.save({filename,data});toast('บันทึกแล้ว')}catch(e){if(e&&e.code!=='declined')toast(e&&e.code==='host_unavailable'?'แอปนี้บันทึกไฟล์ไม่ได้ เปิดลิงก์ในเบราว์เซอร์แทน':'บันทึกไฟล์ไม่สำเร็จ ลองอีกครั้ง')}}
-function copy(t){const fb=()=>{const ta=document.createElement('textarea');ta.value=t;document.body.append(ta);ta.select();toast('เลือกข้อความแล้ว กดคัดลอกจากเมนูของเครื่อง');setTimeout(()=>ta.remove(),8000)};
-  try{navigator.clipboard.writeText(t).then(()=>toast('คัดลอกแล้ว'),fb)}catch(e){fb()}}
+function copy(t,msg){const fb=()=>{const ta=document.createElement('textarea');ta.value=t;document.body.append(ta);ta.select();toast('เลือกข้อความแล้ว กดคัดลอกจากเมนูของเครื่อง');setTimeout(()=>ta.remove(),8000)};
+  try{navigator.clipboard.writeText(t).then(()=>toast(msg||'คัดลอกแล้ว'),fb)}catch(e){fb()}}
 
 /* ---------- events ---------- */
 let delArm=null;
 const ACT={
  home(){clearTimeout(saveT);if(S.st&&!S.st.sample)DB.put(S.st);go('home')},
  blank(){const st=normStory({title:'เรื่องใหม่',scenes:[{text:'พิมพ์ประโยคเปิดเรื่องของคุณที่นี่',bg:'meadow',actors:[A('🐰',50,56,30)]}]});S.stories.unshift(st);DB.put(st);openEditor(st)},
- settings(){renderSet()},kprov(v){K.imgProv=v;saveK();renderSet()},kq(v){K.imgQ=v;saveK();renderSet()},kmode(v){K.mode=v;saveK();setMode();if(!$('#sheet').hidden)renderSet();else if(S.view==='home')renderHome();if(v==='api'&&!K.anth&&$('#sheet').hidden)renderSet()},elAll(){elRun(true)},elOne(){elRun(false)},
+ settings(){renderSet()},kprov(v){K.imgProv=v;saveK();renderSet()},kq(v){K.imgQ=v;saveK();renderSet()},masDel(){MAS.src=null;saveMas();thumbsDirty=true;renderPanel()},
+ kexport(){const code='MN1'+btoa(unescape(encodeURIComponent(JSON.stringify(K))));copy(code,'คัดลอกรหัสแล้ว ส่งให้ตัวเองแล้ววางในแอปบนมือถือ')},
+ kimport(){const v=($('#k-code').value||'').trim();try{if(!v.startsWith('MN1'))throw 0;const o=JSON.parse(decodeURIComponent(escape(atob(v.slice(3)))));for(const k of Object.keys(K))if(typeof o[k]==='string')K[k]=o[k];saveK();setMode();renderSet();toast('นำเข้าการตั้งค่าแล้ว')}catch(e){toast('รหัสไม่ถูกต้อง คัดลอกมาใหม่ให้ครบทั้งบรรทัด')}},kmode(v){K.mode=v;saveK();setMode();if(!$('#sheet').hidden)renderSet();else if(S.view==='home')renderHome();if(v==='api'&&!K.anth&&$('#sheet').hidden)renderSet()},elAll(){elRun(true)},elOne(){elRun(false)},
  closeSet(){$('#sheet').hidden=true;if(S.view==='home')renderHome();else renderPanel()},
  roll(){roll()},pickIdea(v){S.pick=+v;S.pickArt=null;renderHome()},pg(v){S.pg=v;renderHome()},pstyle(v){pstyle(v)},makeIdea(){makeIdea()},
  aiStory(){aiStory()},hn(v){S.n=+v;S.idea=$('#f-idea').value;renderHome()},htone(v){S.tone=v;S.idea=$('#f-idea').value;renderHome()},
@@ -856,6 +894,7 @@ document.addEventListener('click',e=>{const p=e.target.closest('[data-pick]');
   if(p){const[r,k]=p.dataset.pick.split('.'),o=tgt(r);if(!o)return;o[k]=p.dataset.v;if(k==='font')loadFont(o[k]);if(r==='st'&&k==='music'&&E.mode==='edit')musicStop();LC.clear();changed();renderPanel();if(k==='ratio')renderStrip();return}
   const b=e.target.closest('[data-act]');if(b&&!b.disabled&&ACT[b.dataset.act])ACT[b.dataset.act](b.dataset.v,b)});
 document.addEventListener('input',e=>{const el=e.target;if(el.id==='f-idea'){S.idea=el.value;return}
+  if(el.dataset&&el.dataset.mas){MAS[el.dataset.mas]=+el.value;saveMas();thumbsDirty=true;return}
   if(el.dataset&&el.dataset.k){K[el.dataset.k]=el.value.trim();saveK();setMode();return}if(!el.dataset||!el.dataset.set)return;const[r,k]=el.dataset.set.split('.'),o=tgt(r);if(!o)return;
   o[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;changed();
   if(el.dataset.re)renderPanel();else if(k==='text'){const d=$('#durlbl');if(d)d.textContent=sceneDur(cur()).toFixed(1)+' วินาที'}
@@ -863,6 +902,7 @@ document.addEventListener('input',e=>{const el=e.target;if(el.id==='f-idea'){S.i
 document.addEventListener('change',async e=>{const el=e.target;if(!el.dataset||!el.dataset.file)return;const files=[...el.files];el.value='';if(!files.length)return;const kind=el.dataset.file;
   try{
    if(kind==='import'){const o=JSON.parse(await files[0].text());if(!o||!Array.isArray(o.scenes))throw 0;const st=normStory(o);S.stories.unshift(st);DB.put(st);openEditor(st);return}
+   if(kind==='mascot'){MAS.src=await cutBg(await shrink(files[0],640,'image/png'));if(!saveMas())toast('รูปใหญ่เกินจะจำไว้ในเครื่อง ใช้ได้เฉพาะรอบนี้');if(S.st){S.st.mascot=true;changed();renderPanel()}return}
    if(kind==='bg'){cur().bg={type:'img',src:await shrink(files[0],1280,'image/jpeg')};changed();renderPanel();return}
    if(kind==='actor'){const a=normActor({src:await shrink(files[0],600,'image/png'),x:50,y:50,size:40});cur().actors.push(a);S.sel=a.id;changed();renderPanel();return}
    if(kind==='music'){if(files[0].size>12e6)return toast('ไฟล์เพลงใหญ่เกิน 12 MB');S.st.musicFile=await readURL(files[0]);S.st.music='file';changed();renderPanel();return}
