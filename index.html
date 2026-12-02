@@ -315,7 +315,9 @@ const EXT=!window.claude;
 const IMGDEF={gemini:'gemini-2.5-flash-image',openai:'gpt-image-2'},IMGQ={low:'ประหยัด',medium:'กลาง',high:'สูง'};
 const K={anth:'',anthModel:'claude-opus-5-5',el:'',elVoice:'',elModel:'eleven_v3',imgProv:'openai',img:'',imgModel:'',imgQ:'low'};
 try{Object.assign(K,JSON.parse(localStorage.getItem('reel-keys')||'{}'))}catch(e){}
-const saveK=()=>{try{localStorage.setItem('reel-keys',JSON.stringify(K))}catch(e){}};
+/* a key pasted from a chat app can carry spaces, line breaks or invisible characters, and a header with those makes the request fail before it leaves the phone */
+const cleanK=()=>{for(const k of['anth','el','elVoice','img','anthModel','elModel','imgModel'])K[k]=String(K[k]||'').replace(/[^\x21-\x7E]/g,'')};cleanK();
+const saveK=()=>{cleanK();try{localStorage.setItem('reel-keys',JSON.stringify(K))}catch(e){}};
 const canDraw=()=>!!(SAMPLE||(EXT&&K.img));
 const httpCode=s=>s===401||s===403?'badkey':s===429?'rate_limited':s===400||s===404?'badreq':'upstream_error';
 function anthCall(prompt,sig,fb){const h={'content-type':'application/json','x-api-key':K.anth,'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'},body={model:K.anthModel||'claude-opus-5-5',max_tokens:16000,messages:[{role:'user',content:prompt}]};
@@ -344,8 +346,10 @@ const extDL={async save({filename,data}){const blob=new Blob([data],{type:MIME[f
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000);return{status:'saved'}}};
 /* no Claude key: the image provider's own text model writes the stories, so one key is enough to go from a topic to a finished clip */
 async function altSample(prompt,o={}){let r,text='';
-  if(K.imgProv==='openai'){for(const[m,x]of[['gpt-5-mini',{reasoning_effort:'low'}],['gpt-4.1-mini',{}],['gpt-5-mini',{}],['gpt-4o-mini',{}]]){r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+K.img},body:JSON.stringify({model:m,messages:[{role:'user',content:prompt}],...x}),signal:o.signal});if(r.status!==400&&r.status!==404)break}
-    if(!r.ok)throw{code:httpCode(r.status)};const j=await r.json();text=(((j.choices||[])[0]||{}).message||{}).content||''}
+  if(K.imgProv==='openai'){/* streamed and fastest model first: phones drop a request that stays silent for a minute */
+    for(const[m,x]of[['gpt-4.1-mini',{}],['gpt-4o-mini',{}],['gpt-5-mini',{reasoning_effort:'minimal'}],['gpt-5-mini',{}]]){r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+K.img},body:JSON.stringify({model:m,messages:[{role:'user',content:prompt}],stream:true,...x}),signal:o.signal});if(r.status!==400&&r.status!==404)break}
+    if(!r.ok)throw{code:httpCode(r.status)};const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const ln=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!ln.startsWith('data:'))continue;const d=ln.slice(5).trim();if(d==='[DONE]')continue;try{const c=JSON.parse(d).choices;text+=(c&&c[0]&&c[0].delta&&c[0].delta.content)||''}catch(e){}}}}
   else{for(const m of['gemini-2.5-flash','gemini-2.0-flash']){r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':K.img},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]}),signal:o.signal});if(r.status!==400&&r.status!==404)break}
     if(!r.ok)throw{code:httpCode(r.status)};const j=await r.json();text=((((j.candidates||[])[0]||{}).content||{}).parts||[]).map(p=>p.text||'').join('')}
   if(!text.trim())throw{code:'empty_completion'};return{text,truncated:false}}
